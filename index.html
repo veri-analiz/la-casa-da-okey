@@ -93,10 +93,11 @@
   <main>
     <section class="card">
       <h2>🏆 Sezon Sıralaması</h2>
+      <div class="muted" style="margin:-5px 0 12px;line-height:1.6">Lig puanı = Oyun başarısının %70’i + Katılım istikrarının %30’u. Oyun başarısı: galibiyet / oynanan oyun. Katılım istikrarı: oynanan oyun / sezon boyunca oynanabilecek toplam oyun.</div>
       <div style="overflow-x:auto">
         <table>
-          <thead><tr><th>Oyuncu</th><th>Galibiyet</th><th>Yıldız</th><th>Başarı</th><th>Ödeme</th></tr></thead>
-          <tbody id="ranking"><tr><td colspan="5">Veriler yükleniyor...</td></tr></tbody>
+          <thead><tr><th>Oyuncu</th><th>Galibiyet</th><th>Yıldız</th><th>Oyun başarısı<br>%70</th><th>Katılım istikrarı<br>%30</th><th>Lig puanı</th><th>Ödeme</th></tr></thead>
+          <tbody id="ranking"><tr><td colspan="7">Veriler yükleniyor...</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -321,15 +322,22 @@
         });
       });
 
-      const ordered = Object.values(totals).sort((a,b)=>{
-  const rateA = a.games ? a.wins/a.games : 0;
-  const rateB = b.games ? b.wins/b.games : 0;
-  return rateB-rateA || b.wins-a.wins || b.games-a.games;
-});
+      // Haftalık en yüksek kayıtlı oyun sayısı, o haftanın oynanabilecek oyun sayısıdır.
+      const totalPossibleGames = weeks.reduce((sum,w)=>{
+        const weeklyMax = Math.max(0,...Object.values(w.results||{}).map(r=>Number(r.games)||0));
+        return sum + weeklyMax;
+      },0);
+      const ordered = Object.values(totals).map(p=>{
+        const successRate = p.games ? p.wins/p.games : 0;
+        const participationRate = totalPossibleGames ? Math.min(1,p.games/totalPossibleGames) : 0;
+        const leagueScore = (successRate*0.70 + participationRate*0.30)*100;
+        return {...p,successRate,participationRate,leagueScore};
+      }).sort((a,b)=>
+        b.leagueScore-a.leagueScore || b.wins-a.wins || b.games-a.games || a.name.localeCompare(b.name,"tr")
+      );
       document.getElementById("ranking").innerHTML = ordered.map((p,i)=>{
-        const rate = p.games ? Math.round(p.wins/p.games*100) : 0;
         const medal = i===0 ? "🥇" : i===1 ? "🥈" : i===2 ? "🥉" : (i+1)+".";
-        return `<tr><td>${medal} ${p.name}</td><td>${p.wins}</td><td>${p.stars}</td><td>%${rate}</td><td>${money(p.payment)}</td></tr>`;
+        return `<tr><td>${medal} ${p.name}</td><td>${p.wins}</td><td>${p.stars}</td><td>%${Math.round(p.successRate*100)}</td><td>%${Math.round(p.participationRate*100)}</td><td><strong>%${p.leagueScore.toFixed(1)}</strong></td><td>${money(p.payment)}</td></tr>`;
       }).join("");
 
       const completedWeeks = weeks.filter(w=>w.savedAt||Object.values(w.results||{}).some(r=>Number(r.games)>0||Number(r.stars)>0));
