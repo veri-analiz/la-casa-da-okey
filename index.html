@@ -212,6 +212,10 @@
       <input id="starPrice" type="number" min="0" value="100">
       <label>Hafta tarihi</label>
       <input id="weekDate" type="date">
+      <div class="actions" style="margin:12px 0">
+        <button type="button" class="secondary" id="addHalilButton" onclick="addHalilHistoricalResults()">Halil'in geçmiş katılımlarını ekle</button>
+      </div>
+      <div class="muted" id="addHalilStatus">Halil'in 3., 4. ve 6. hafta kayıtlarını tek seferlik ekler. Mevcut haftalık verileri silmez veya değiştirmez.</div>
       <h2 style="margin-top:20px">Katılımcılar ve Sonuçlar</h2>
       <div class="muted">Oyun sayıları yalnızca Gerçek Oyun gecesinden otomatik aktarılır; istersen değiştirebilir, yıldız alanına kaybedilen oyun sayısını girebilirsin. Deneme Modu verileri hiçbir zaman aktarılmaz.</div>
       <div id="playerInputs"></div>
@@ -418,6 +422,61 @@
       const date = document.getElementById("weekDate");
       if(date) date.value = localDate();
       if(players.length) renderPlayerInputs({});
+    }
+
+    async function addHalilHistoricalResults(){
+      if(!isAdmin()){
+        alert("Bu işlem için yönetici girişi gerekli.");
+        return;
+      }
+      const button=document.getElementById("addHalilButton");
+      const status=document.getElementById("addHalilStatus");
+      if(players.some(p=>String(p.name||"").trim().toLocaleLowerCase("tr-TR")==="halil")){
+        status.textContent="Halil zaten oyuncu listesinde kayıtlı. Tekrar ekleme yapılmadı.";
+        button.disabled=true;
+        return;
+      }
+      const entries=[
+        {weekNumber:3,games:6,stars:5,starPrice:145},
+        {weekNumber:4,games:7,stars:3,starPrice:130},
+        {weekNumber:6,games:6,stars:2,starPrice:162}
+      ];
+      const playerRef=db.collection("players").doc("halil");
+      const weekRefs=entries.map(entry=>{
+        const week=weeks.find(w=>Number(w.weekNumber)===entry.weekNumber);
+        if(!week) throw new Error(entry.weekNumber+". hafta kaydı bulunamadı. Önce verileri yenile.");
+        return {entry,ref:db.collection("weeks").doc(week.id)};
+      });
+      button.disabled=true;
+      status.textContent="Halil'in geçmiş kayıtları güvenli şekilde ekleniyor...";
+      try{
+        await db.runTransaction(async transaction=>{
+          const playerSnap=await transaction.get(playerRef);
+          if(playerSnap.exists) throw new Error("players/halil kaydı zaten mevcut. Çift kayıt oluşturulmadı.");
+          const snapshots=[];
+          for(const item of weekRefs) snapshots.push(await transaction.get(item.ref));
+          snapshots.forEach((snap,index)=>{
+            const entry=weekRefs[index].entry;
+            if(!snap.exists) throw new Error(entry.weekNumber+". hafta kaydı bulunamadı.");
+            const data=snap.data();
+            if(Number(data.weekNumber)!==entry.weekNumber) throw new Error(entry.weekNumber+". hafta belge doğrulaması başarısız.");
+            if(Number(data.starPrice)!==entry.starPrice) throw new Error(entry.weekNumber+". hafta yıldız ücreti beklenen "+entry.starPrice+" TL değil. Hiçbir kayıt değiştirilmedi.");
+            if((data.results||{}).halil) throw new Error(entry.weekNumber+". haftada Halil için zaten sonuç kaydı var. Hiçbir kayıt değiştirilmedi.");
+          });
+          transaction.set(playerRef,{name:"Halil",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+          snapshots.forEach((snap,index)=>{
+            const item=weekRefs[index],data=snap.data();
+            const results={...(data.results||{}),halil:{games:item.entry.games,stars:item.entry.stars}};
+            transaction.update(item.ref,{results:results,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+          });
+        });
+        status.textContent="Halil başarıyla eklendi: 3. hafta 6 oyun/5 yıldız, 4. hafta 7 oyun/3 yıldız, 6. hafta 6 oyun/2 yıldız. Tablo, istatistik ve kura listesi yenileniyor.";
+        await refreshData();
+        button.hidden=true;
+      }catch(error){
+        status.textContent="Kayıt eklenemedi: "+error.message;
+        button.disabled=false;
+      }
     }
 
     async function saveWeek(){
