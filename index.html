@@ -307,7 +307,7 @@
     function render(){
       const totals = {};
       players.forEach(p=>{
-        totals[p.id] = {name:p.name||p.id,games:0,stars:0,wins:0,payment:0};
+        totals[p.id] = {id:p.id,name:p.name||p.id,games:0,stars:0,wins:0,payment:0};
       });
 
       weeks.forEach(w=>{
