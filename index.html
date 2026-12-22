@@ -96,7 +96,7 @@
       <div class="muted" style="margin:-5px 0 12px;line-height:1.6">Lig puanı = Oyun başarısının %70’i + Katılım istikrarının %30’u. Oyun başarısı: galibiyet / oynanan oyun. Katılım istikrarı: en az 1 oyun oynanan hafta / sezonun toplam haftası.</div>
       <div style="overflow-x:auto">
         <table>
-          <thead><tr><th>Oyuncu</th><th>Galibiyet</th><th>Yıldız</th><th>Oyun başarısı<br>%70</th><th>Katılım istikrarı<br>%30</th><th>Lig puanı</th><th>Ödeme</th></tr></thead>
+          <thead><tr><th>Oyuncu</th><th>Lig puanı</th><th>Galibiyet</th><th>Yıldız</th><th>Oyun başarısı<br>%70</th><th>Katılım istikrarı<br>%30</th><th>Ödeme</th></tr></thead>
           <tbody id="ranking"><tr><td colspan="7">Veriler yükleniyor...</td></tr></tbody>
         </table>
       </div>
@@ -340,7 +340,7 @@
       );
       document.getElementById("ranking").innerHTML = ordered.map((p,i)=>{
         const medal = i===0 ? "🥇" : i===1 ? "🥈" : i===2 ? "🥉" : (i+1)+".";
-        return `<tr><td>${medal} ${p.name}</td><td>${p.wins}</td><td>${p.stars}</td><td>%${Math.round(p.successRate*100)}</td><td>%${Math.round(p.participationRate*100)} <span class="muted">(${p.participatedWeeks}/${p.eligibleWeeks})</span></td><td><strong>%${p.leagueScore.toFixed(1)}</strong></td><td>${money(p.payment)}</td></tr>`;
+        return `<tr><td>${medal} ${p.name}</td><td><strong>%${p.leagueScore.toFixed(1)}</strong></td><td>${p.wins}</td><td>${p.stars}</td><td>%${Math.round(p.successRate*100)}</td><td>%${Math.round(p.participationRate*100)} <span class="muted">(${p.participatedWeeks}/${p.eligibleWeeks})</span></td><td>${money(p.payment)}</td></tr>`;
       }).join("");
 
       const completedWeeks = weeks.filter(w=>w.savedAt||Object.values(w.results||{}).some(r=>Number(r.games)>0||Number(r.stars)>0));
